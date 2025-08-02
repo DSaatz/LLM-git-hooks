@@ -217,3 +217,7 @@ You can then:
 - **"Exec format error" on Windows**: Make sure the hook file is created as a Python script (not batch file)
 - **OpenRouter API errors**: Check your `.env` file and API key
 - **Permission denied**: Make sure hook files are executable (`chmod +x prepare-commit-msg`)
+
+## Overview if you're to lazy to read
+
+<img src="diagram.svg">
