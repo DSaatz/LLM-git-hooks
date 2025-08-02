@@ -67,17 +67,58 @@ ln -s commit-msg-gen/prepare-commit-msg prepare-commit-msg
 ```
 
 ### Option 3: Global git hook (for all repositories)
-```bash
+
+#### Windows (PowerShell):
+```powershell
 # Set up a global git hooks directory
-git config --global core.hooksPath /path/to/your/global/hooks
+git config --global core.hooksPath "C:\Users\$env:USERNAME\.githooks"
 
 # Create the global hooks directory if it doesn't exist
-mkdir -p /path/to/your/global/hooks
+New-Item -ItemType Directory -Force -Path "C:\Users\$env:USERNAME\.githooks"
 
-# Copy or symlink the hook
-cp -r /path/to/commit-msg-gen /path/to/your/global/hooks/commit-msg-gen
-cd /path/to/your/global/hooks
-ln -s commit-msg-gen/prepare-commit-msg prepare-commit-msg
+# Copy the commit-msg-gen directory (adjust source path as needed)
+Copy-Item -Recurse "C:\Users\$env:USERNAME\Documents\scripts\commit-msg-gen" "C:\Users\$env:USERNAME\.githooks\commit-msg-gen"
+
+# Create the hook file as a Python script (works better on Windows)
+@"
+#!/usr/bin/env python
+import subprocess
+import sys
+import os
+
+# Path to the virtual environment Python
+venv_python = os.path.join(os.environ['USERPROFILE'], '.githooks', 'commit-msg-gen', 'venv', 'Scripts', 'python.exe')
+main_script = os.path.join(os.environ['USERPROFILE'], '.githooks', 'commit-msg-gen', 'main.py')
+
+# Run the main script with all arguments
+try:
+    result = subprocess.run([venv_python, main_script] + sys.argv[1:], check=False)
+    sys.exit(result.returncode)
+except Exception as e:
+    print(f'Error running commit message generator: {e}', file=sys.stderr)
+    sys.exit(1)
+"@ | Out-File -FilePath "C:\Users\$env:USERNAME\.githooks\prepare-commit-msg" -Encoding UTF8
+```
+
+#### Linux/macOS:
+```bash
+# Set up a global git hooks directory
+git config --global core.hooksPath "$HOME/.githooks"
+
+# Create the global hooks directory if it doesn't exist
+mkdir -p "$HOME/.githooks"
+
+# Copy the commit-msg-gen directory
+cp -r /path/to/commit-msg-gen "$HOME/.githooks/commit-msg-gen"
+
+# Create the hook file that calls our script
+cat > "$HOME/.githooks/prepare-commit-msg" << 'EOF'
+#!/bin/bash
+"$HOME/.githooks/commit-msg-gen/venv/bin/python" "$HOME/.githooks/commit-msg-gen/main.py" "$@"
+EOF
+
+# Make it executable
+chmod +x "$HOME/.githooks/prepare-commit-msg"
 ```
 
 ### Option 4: Direct execution
@@ -163,13 +204,16 @@ You can then:
 - `prepare-commit-msg.bat` - Windows hook wrapper  
 - `main.py` - Main script entry point
 - `requirements.txt` - Python dependencies
+- `.gitignore` - Git ignore rules for Python projects
+- `prompt.txt` - System prompt for the AI model (Conventional Commits style)
 - `message_generator.py` - OpenRouter API integration
-- `context_extractor.py` - Repository context extraction
+- `context_extracor.py` - Repository context extraction (note: filename has typo)
 - `git_repository.py` - Git operations helper
 
 ## Troubleshooting
 
 - **"Virtual environment not found"**: Run `python setup.py` first
 - **"Prompt file 'prompt.txt' not found"**: Make sure `prompt.txt` exists in the same directory as the script
+- **"Exec format error" on Windows**: Make sure the hook file is created as a Python script (not batch file)
 - **OpenRouter API errors**: Check your `.env` file and API key
 - **Permission denied**: Make sure hook files are executable (`chmod +x prepare-commit-msg`)
