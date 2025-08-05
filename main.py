@@ -37,6 +37,22 @@ def parse_arguments():
         action="store_true",
         help="Show context information"
     )
+    # Git hook arguments that we need to accept but ignore
+    parser.add_argument(
+        "commit_msg_file", 
+        nargs="?", 
+        help="Path to the commit message file (provided by git hook)"
+    )
+    parser.add_argument(
+        "commit_source", 
+        nargs="?", 
+        help="Source of the commit (provided by git hook)"
+    )
+    parser.add_argument(
+        "commit_sha", 
+        nargs="?", 
+        help="SHA of the commit being amended (provided by git hook)"
+    )
     return parser.parse_args()
 
 
@@ -55,15 +71,21 @@ def main():
     context = context_extractor.gather_all_context()
     
     if not context["files_changed"]:
-        if not args.generate_only:
+        if not args.generate_only and not args.commit_msg_file:
             print("No staged changes found. Use 'git add' to stage files first.", file=sys.stderr)
         sys.exit(1)
     
     generator = CommitMessageGenerator()
     commit_message = generator.generate(context)
     
-    if args.generate_only:
-        # For git hooks, we typically want just the first line (summary)
+    if args.commit_msg_file:
+        try:
+            with open(args.commit_msg_file, 'w', encoding='utf-8') as f:
+                f.write(commit_message + '\n')
+        except Exception as e:
+            print(f"Error writing to commit message file: {e}", file=sys.stderr)
+            sys.exit(1)
+    elif args.generate_only:
         first_line = commit_message.split('\n')[0].strip()
         print(first_line)
     else:
